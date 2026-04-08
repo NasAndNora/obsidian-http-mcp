@@ -219,6 +219,22 @@ claude mcp add --transport http obsidian-http http://localhost:3000/mcp  # Adapt
 
 ---
 
+### MCP authentication failed (401 Unauthorized)
+
+**Symptom:** Server returns 401 when connecting with Claude Code.
+
+**Cause:** You set an `--mcp-key` but didn't add the `Authorization` header to your connection.
+
+**Solution (Claude Code):** When you start the server with `--mcp-key`, the startup message shows the exact command to use:
+
+```bash
+claude mcp add -s user --transport http obsidian-http http://localhost:3000/mcp --header "Authorization: Bearer YOUR_MCP_KEY"
+```
+
+Replace `YOUR_MCP_KEY` with your configured key.
+
+---
+
 ### Tools not showing in your AI
 
 **Symptom:** Your AI doesn't recognize MCP tools (list_files, read_file, etc.).

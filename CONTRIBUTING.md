@@ -94,6 +94,18 @@ claude mcp add -s user --transport http obsidian-dev http://YOUR_WINDOWS_IP:3000
 
 Verify connection in your AI session.
 
+**To test with authentication**, start the dev server with `--mcp-key`:
+
+```bash
+npm run dev -- --mcp-key test-key
+```
+
+Then connect with the header (Claude Code example):
+
+```bash
+claude mcp add -s user --transport http obsidian-dev http://localhost:3000/mcp --header "Authorization: Bearer test-key"
+```
+
 ## Development Workflow
 
 ### Build & Test

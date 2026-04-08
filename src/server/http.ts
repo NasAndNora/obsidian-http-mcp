@@ -32,7 +32,7 @@ import type {
 } from '../types/tools.js';
 import { VERSION } from '../utils/version.js';
 
-export function createHttpServer(client: ObsidianClient, port: number) {
+export function createHttpServer(client: ObsidianClient, port: number, mcpKey?: string) {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
 
@@ -360,6 +360,16 @@ export function createHttpServer(client: ObsidianClient, port: number) {
   // MCP endpoint - Streamable HTTP (stateless)
   app.post('/mcp', async (req: Request, res: Response) => {
     try {
+      // Check MCP auth if mcpKey is configured
+      if (mcpKey) {
+        const authHeader = req.headers.authorization;
+        const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+        if (token !== mcpKey) {
+          res.status(401).json({ error: 'Unauthorized' });
+          return;
+        }
+      }
+
       // Create new transport per request (stateless pattern)
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,

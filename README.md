@@ -127,6 +127,12 @@ ip addr show | grep inet
 claude mcp add -s user --transport http obsidian-http http://SERVER_IP:3000/mcp  # Adapt command to your AI
 ```
 
+**With Claude Code and MCP authentication**: If you set an MCP key, add the `--header` flag:
+
+```bash
+claude mcp add -s user --transport http obsidian-http http://localhost:3000/mcp --header "Authorization: Bearer YOUR_MCP_KEY"
+```
+
 ---
 
 #### STEP 5: Use with Your AI

@@ -13,6 +13,7 @@ interface PartialConfig {
   apiKey?: string;
   baseUrl?: string;
   port?: number;
+  mcpKey?: string;
 }
 
 /**
@@ -47,6 +48,10 @@ export function loadConfigFile(): PartialConfig {
       config.port = parsed.port;
     }
 
+    if (typeof parsed.mcpKey === 'string') {
+      config.mcpKey = parsed.mcpKey;
+    }
+
     return config;
   } catch (error) {
     if (error instanceof SyntaxError) {
@@ -72,6 +77,7 @@ export function loadConfig(): Config {
   const apiKey = process.env.OBSIDIAN_API_KEY || fileConfig.apiKey;
   const baseUrl = process.env.OBSIDIAN_BASE_URL || fileConfig.baseUrl || 'http://127.0.0.1:27123';
   const portStr = process.env.PORT || (fileConfig.port ? String(fileConfig.port) : '3000');
+  const mcpKey = process.env.MCP_API_KEY || fileConfig.mcpKey;
 
   // Validate API key
   if (!apiKey) {
@@ -90,5 +96,6 @@ export function loadConfig(): Config {
     apiKey,
     baseUrl,
     port,
+    mcpKey,
   };
 }

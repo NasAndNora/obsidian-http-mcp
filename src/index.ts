@@ -39,33 +39,42 @@ async function main() {
   if (cliArgs.apiKey) config.apiKey = cliArgs.apiKey;
   if (cliArgs.baseUrl) config.baseUrl = cliArgs.baseUrl;
   if (cliArgs.port) config.port = cliArgs.port;
+  if (cliArgs.mcpKey) config.mcpKey = cliArgs.mcpKey;
 
   // Create Obsidian client
   const client = new ObsidianClient(config.baseUrl, config.apiKey);
 
   // Create HTTP server
-  const app = createHttpServer(client, config.port);
+  const app = createHttpServer(client, config.port, config.mcpKey);
 
   // Start server
+  const claudeConfig = {
+    mcpServers: {
+      obsidian: {
+        type: 'http',
+        url: `http://localhost:${config.port}/mcp`,
+        ...(config.mcpKey && {
+          headers: {
+            Authorization: `Bearer ${config.mcpKey}`
+          }
+        })
+      }
+    }
+  };
+
   console.log(`
 Obsidian HTTP MCP Server starting...
 
 Configuration:
   Port: ${config.port}
   Obsidian API: ${config.baseUrl}
+  MCP Auth: ${config.mcpKey ? 'enabled' : 'disabled'}
 
 MCP Endpoint: http://localhost:${config.port}/mcp
 Health Check: http://localhost:${config.port}/health
 
 Add to ~/.claude.json:
-{
-  "mcpServers": {
-    "obsidian": {
-      "type": "http",
-      "url": "http://localhost:${config.port}/mcp"
-    }
-  }
-}
+${JSON.stringify(claudeConfig, null, 2)}
 
 Server is ready!
   `);

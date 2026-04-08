@@ -9,6 +9,7 @@ interface CliArgs {
   apiKey?: string;
   baseUrl?: string;
   port?: number;
+  mcpKey?: string;
   setup?: boolean;
   help?: boolean;
   version?: boolean;
@@ -32,6 +33,8 @@ export function parseArgs(argv: string[]): CliArgs {
       args.baseUrl = argv[++i];
     } else if (arg === '--port' && i + 1 < argv.length) {
       args.port = parseInt(argv[++i], 10);
+    } else if (arg === '--mcp-key' && i + 1 < argv.length) {
+      args.mcpKey = argv[++i];
     }
   }
 
@@ -50,12 +53,13 @@ OPTIONS:
   --api-key <key>      Obsidian REST API key
   --base-url <url>     Obsidian REST API URL (default: http://127.0.0.1:27123)
   --port <number>      Server port (default: 3000)
+  --mcp-key <key>      MCP server API key (optional - for inbound auth)
   --help, -h           Show this help message
   --version, -v        Show version
 
 CONFIG PRIORITY:
-  1. CLI arguments (--api-key, --base-url, --port)
-  2. Environment variables (OBSIDIAN_API_KEY, OBSIDIAN_BASE_URL, PORT)
+  1. CLI arguments (--api-key, --base-url, --port, --mcp-key)
+  2. Environment variables (OBSIDIAN_API_KEY, OBSIDIAN_BASE_URL, PORT, MCP_API_KEY)
   3. Config file (~/.obsidian-mcp/config.json)
   4. .env file in current directory
 
@@ -107,7 +111,7 @@ export async function runSetup(): Promise<void> {
       const content = readFileSync(CONFIG_FILE, 'utf-8');
       existingConfig = JSON.parse(content);
 
-      // Show current config (mask API key)
+      // Show current config (mask API keys)
       console.log('Current configuration found:');
       if (existingConfig.apiKey) {
         const masked = existingConfig.apiKey.substring(0, 3) + '***' + existingConfig.apiKey.slice(-3);
@@ -118,6 +122,10 @@ export async function runSetup(): Promise<void> {
       }
       if (existingConfig.port) {
         console.log(`  Port: ${existingConfig.port}`);
+      }
+      if (existingConfig.mcpKey) {
+        const masked = existingConfig.mcpKey.substring(0, 3) + '***' + existingConfig.mcpKey.slice(-3);
+        console.log(`  MCP Key: ${masked}`);
       }
       console.log('');
 
@@ -166,17 +174,29 @@ export async function runSetup(): Promise<void> {
     process.exit(1);
   }
 
+  // Prompt for MCP key (optional)
+  const defaultMcpKey = existingConfig.mcpKey || '';
+  const mcpKey = await prompt(
+    'Enter MCP server API key (optional - leave blank for no auth)',
+    defaultMcpKey
+  );
+
   // Create config directory
   if (!existsSync(CONFIG_DIR)) {
     mkdirSync(CONFIG_DIR, { recursive: true });
   }
 
   // Create config object
-  const config = {
+  const config: any = {
     apiKey,
     baseUrl,
     port,
   };
+
+  // Add mcpKey only if provided (to keep config clean)
+  if (mcpKey) {
+    config.mcpKey = mcpKey;
+  }
 
   // Write config file
   try {

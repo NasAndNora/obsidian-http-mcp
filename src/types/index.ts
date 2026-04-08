@@ -4,6 +4,7 @@ export interface Config {
   apiKey: string;
   baseUrl: string;
   port: number;
+  mcpKey?: string;
 }
 
 export interface ToolResult {
