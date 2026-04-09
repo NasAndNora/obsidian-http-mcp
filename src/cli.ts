@@ -187,7 +187,7 @@ export async function runSetup(): Promise<void> {
   }
 
   // Create config object
-  const config: any = {
+  const config = {
     apiKey,
     baseUrl,
     port,

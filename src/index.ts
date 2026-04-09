@@ -48,6 +48,10 @@ async function main() {
   const app = createHttpServer(client, config.port, config.mcpKey);
 
   // Start server
+  const maskedMcpKey = config.mcpKey
+    ? config.mcpKey.substring(0, 3) + '***' + config.mcpKey.slice(-3)
+    : undefined;
+
   const claudeConfig = {
     mcpServers: {
       obsidian: {
@@ -55,7 +59,7 @@ async function main() {
         url: `http://localhost:${config.port}/mcp`,
         ...(config.mcpKey && {
           headers: {
-            Authorization: `Bearer ${config.mcpKey}`
+            Authorization: `Bearer ${maskedMcpKey}`
           }
         })
       }
