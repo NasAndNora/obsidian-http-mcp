@@ -1,4 +1,5 @@
 import express, { type Request, type Response } from 'express';
+import { AsyncLocalStorage } from 'async_hooks';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
@@ -31,6 +32,9 @@ import type {
   EditFileArgs,
 } from '../types/tools.js';
 import { VERSION } from '../utils/version.js';
+
+// AsyncLocalStorage for per-request auth context
+const authContext = new AsyncLocalStorage<{ token?: string }>();
 
 export function createHttpServer(client: ObsidianClient, port: number, mcpKey?: string) {
   const app = express();
@@ -296,60 +300,73 @@ export function createHttpServer(client: ObsidianClient, port: number, mcpKey?: 
   mcpServer.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
 
-    let result;
-    switch (name) {
-      case 'list_dir':
-        result = await listDir(client, (args || {}) as unknown as ListDirArgs);
-        break;
-      case 'list_files':
-        result = await listFiles(client, (args || {}) as unknown as ListFilesArgs);
-        break;
-      case 'read_file':
-        result = await readFile(client, (args || {}) as unknown as ReadFileArgs);
-        break;
-      case 'write_file':
-        result = await writeFile(client, (args || {}) as unknown as WriteFileArgs);
-        break;
-      case 'search':
-        result = await search(client, (args || {}) as unknown as SearchArgs);
-        break;
-      case 'move_file':
-        result = await moveFile(client, (args || {}) as unknown as MoveFileArgs);
-        break;
-      case 'delete_file':
-        result = await deleteFile(client, (args || {}) as unknown as DeleteFileArgs);
-        break;
-      case 'delete_folder':
-        result = await deleteFolder(client, (args || {}) as unknown as DeleteFolderArgs);
-        break;
-      case 'find_files':
-        result = await findFiles(client, (args || {}) as unknown as FindFilesArgs);
-        break;
-      case 'get_file_info':
-        result = await getFileInfo(client, (args || {}) as unknown as GetFileInfoArgs);
-        break;
-      case 'create_directory':
-        result = await createDirectory(client, (args || {}) as unknown as CreateDirectoryArgs);
-        break;
-      case 'edit_file':
-        result = await editFile(client, (args || {}) as unknown as EditFileArgs);
-        break;
-      default:
-        throw new Error(`Unknown tool: ${name}`);
+    // Set bearer token from request context if available
+    const context = authContext.getStore();
+    if (context?.token) {
+      client.setAuthToken(context.token);
     }
 
-    if (!result.success) {
-      throw new Error(result.error || 'Tool execution failed');
-    }
+    try {
+      let result;
+      switch (name) {
+        case 'list_dir':
+          result = await listDir(client, (args || {}) as unknown as ListDirArgs);
+          break;
+        case 'list_files':
+          result = await listFiles(client, (args || {}) as unknown as ListFilesArgs);
+          break;
+        case 'read_file':
+          result = await readFile(client, (args || {}) as unknown as ReadFileArgs);
+          break;
+        case 'write_file':
+          result = await writeFile(client, (args || {}) as unknown as WriteFileArgs);
+          break;
+        case 'search':
+          result = await search(client, (args || {}) as unknown as SearchArgs);
+          break;
+        case 'move_file':
+          result = await moveFile(client, (args || {}) as unknown as MoveFileArgs);
+          break;
+        case 'delete_file':
+          result = await deleteFile(client, (args || {}) as unknown as DeleteFileArgs);
+          break;
+        case 'delete_folder':
+          result = await deleteFolder(client, (args || {}) as unknown as DeleteFolderArgs);
+          break;
+        case 'find_files':
+          result = await findFiles(client, (args || {}) as unknown as FindFilesArgs);
+          break;
+        case 'get_file_info':
+          result = await getFileInfo(client, (args || {}) as unknown as GetFileInfoArgs);
+          break;
+        case 'create_directory':
+          result = await createDirectory(client, (args || {}) as unknown as CreateDirectoryArgs);
+          break;
+        case 'edit_file':
+          result = await editFile(client, (args || {}) as unknown as EditFileArgs);
+          break;
+        default:
+          throw new Error(`Unknown tool: ${name}`);
+      }
 
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: JSON.stringify(result.data, null, 2),
-        },
-      ],
-    };
+      if (!result.success) {
+        throw new Error(result.error || 'Tool execution failed');
+      }
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: JSON.stringify(result.data, null, 2),
+          },
+        ],
+      };
+    } finally {
+      // Clear auth token after request
+      if (context?.token) {
+        client.clearAuthToken();
+      }
+    }
   });
 
   // Health check endpoint
@@ -360,32 +377,35 @@ export function createHttpServer(client: ObsidianClient, port: number, mcpKey?: 
   // MCP endpoint - Streamable HTTP (stateless)
   app.post('/mcp', async (req: Request, res: Response) => {
     try {
+      // Extract bearer token for forwarding to Obsidian server
+      const authHeader = req.headers.authorization;
+      const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+
       // Check MCP auth if mcpKey is configured
-      if (mcpKey) {
-        const authHeader = req.headers.authorization;
-        const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-        if (token !== mcpKey) {
-          res.status(401).json({ error: 'Unauthorized' });
-          return;
-        }
+      if (mcpKey && mcpKey !== bearerToken) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
       }
 
-      // Create new transport per request (stateless pattern)
-      const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined,
-        enableJsonResponse: true,
+      // Run request handler with auth context
+      await authContext.run({ token: bearerToken }, async () => {
+        // Create new transport per request (stateless pattern)
+        const transport = new StreamableHTTPServerTransport({
+          sessionIdGenerator: undefined,
+          enableJsonResponse: true,
+        });
+
+        // Cleanup on connection close
+        res.on('close', () => {
+          transport.close();
+        });
+
+        // Connect server to transport
+        await mcpServer.connect(transport);
+
+        // Handle the request
+        await transport.handleRequest(req, res, req.body);
       });
-
-      // Cleanup on connection close
-      res.on('close', () => {
-        transport.close();
-      });
-
-      // Connect server to transport
-      await mcpServer.connect(transport);
-
-      // Handle the request
-      await transport.handleRequest(req, res, req.body);
     } catch (error) {
       console.error('MCP request error:', error);
       if (!res.headersSent) {

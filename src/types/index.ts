@@ -1,7 +1,7 @@
 // Core types for Obsidian HTTP MCP Server
 
 export interface Config {
-  apiKey: string;
+  apiKey?: string;
   baseUrl: string;
   port: number;
   mcpKey?: string;

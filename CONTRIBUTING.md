@@ -114,8 +114,11 @@ claude mcp add -s user --transport http obsidian-dev http://localhost:3000/mcp -
 # Compile TypeScript
 npm run build
 
-# Run tests (coming soon)
+# Run tests
 npm run test
+
+# Run tests with UI
+npm run test:ui
 
 # Type check
 npx tsc --noEmit

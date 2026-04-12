@@ -50,10 +50,10 @@ USAGE:
 
 OPTIONS:
   --setup              Interactive setup (saves config to ~/.obsidian-mcp/config.json)
-  --api-key <key>      Obsidian REST API key
+  --api-key <key>      Obsidian REST API key (optional; if not set, bearer tokens from HTTP requests will be used; used when calling Obsidian APIs)
   --base-url <url>     Obsidian REST API URL (default: http://127.0.0.1:27123)
   --port <number>      Server port (default: 3000)
-  --mcp-key <key>      MCP server API key (optional - for inbound auth)
+  --mcp-key <key>      MCP server API key (optional; protects inbound /mcp requests, including list-tools and call-tool)
   --help, -h           Show this help message
   --version, -v        Show version
 
@@ -116,6 +116,8 @@ export async function runSetup(): Promise<void> {
       if (existingConfig.apiKey) {
         const masked = existingConfig.apiKey.substring(0, 3) + '***' + existingConfig.apiKey.slice(-3);
         console.log(`  API Key: ${masked}`);
+      } else {
+        console.log(`  API Key: (none - using bearer tokens from requests)`);
       }
       if (existingConfig.baseUrl) {
         console.log(`  Base URL: ${existingConfig.baseUrl}`);
@@ -142,16 +144,15 @@ export async function runSetup(): Promise<void> {
     }
   }
 
-  // Prompt for API key (use existing as default if available)
+  // Prompt for API key (optional - can forward from HTTP requests instead)
   const defaultApiKey = existingConfig.apiKey || '';
   const apiKeyPrompt = existingConfig.apiKey
-    ? 'Enter your Obsidian REST API key (press Enter to keep current)'
-    : 'Enter your Obsidian REST API key';
+    ? 'Enter your Obsidian REST API key (press Enter to keep current, or leave blank to use bearer tokens from requests)'
+    : 'Enter your Obsidian REST API key (optional - leave blank to use bearer tokens from HTTP requests)';
   const apiKey = await prompt(apiKeyPrompt, defaultApiKey);
 
   if (!apiKey) {
-    console.error('Error: API key is required');
-    process.exit(1);
+    console.log('Note: No static API key configured. Bearer tokens will be forwarded from HTTP requests.');
   }
 
   // Prompt for base URL (use existing as default if available)
@@ -187,11 +188,15 @@ export async function runSetup(): Promise<void> {
   }
 
   // Create config object
-  const config = {
-    apiKey,
+  const config: Record<string, unknown> = {
     baseUrl,
     port,
   };
+
+  // Add apiKey only if provided (optional - can use bearer tokens from HTTP requests)
+  if (apiKey) {
+    config.apiKey = apiKey;
+  }
 
   // Add mcpKey only if provided (to keep config clean)
   if (mcpKey) {

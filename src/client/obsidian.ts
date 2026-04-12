@@ -2,16 +2,37 @@ import axios, { type AxiosInstance } from 'axios';
 
 export class ObsidianClient {
   private client: AxiosInstance;
+  private initialApiKey?: string;
 
-  constructor(baseUrl: string, apiKey: string) {
+  constructor(baseUrl: string, apiKey?: string) {
+    this.initialApiKey = apiKey;
     this.client = axios.create({
       baseURL: baseUrl,
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        ...(apiKey && { Authorization: `Bearer ${apiKey}` }),
         'Content-Type': 'application/json',
       },
       timeout: 10000,
     });
+  }
+
+  /**
+   * Set the bearer token for subsequent requests
+   * Used when apiKey is not configured but forwarded from HTTP requests
+   */
+  setAuthToken(token: string): void {
+    this.client.defaults.headers.common.Authorization = `Bearer ${token}`;
+  }
+
+  /**
+   * Clear the bearer token
+   */
+  clearAuthToken(): void {
+    if (this.initialApiKey) {
+      this.client.defaults.headers.common.Authorization = `Bearer ${this.initialApiKey}`;
+    } else {
+      delete this.client.defaults.headers.common.Authorization;
+    }
   }
 
   private validatePath(path: string): void {

@@ -79,12 +79,7 @@ export function loadConfig(): Config {
   const portStr = process.env.PORT || (fileConfig.port ? String(fileConfig.port) : '3000');
   const mcpKey = process.env.MCP_API_KEY || fileConfig.mcpKey;
 
-  // Validate API key
-  if (!apiKey) {
-    throw new Error(
-      'API key not found. Please run "obsidian-http-mcp --setup" or set OBSIDIAN_API_KEY env var.'
-    );
-  }
+  // API key is optional - if not provided, bearer token from HTTP requests will be used
 
   // Validate port
   const port = parseInt(portStr, 10);
@@ -93,9 +88,9 @@ export function loadConfig(): Config {
   }
 
   return {
-    apiKey,
+    ...(apiKey && { apiKey }),
     baseUrl,
     port,
-    mcpKey,
+    ...(mcpKey && { mcpKey }),
   };
 }

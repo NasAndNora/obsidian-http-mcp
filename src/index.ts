@@ -72,6 +72,7 @@ Obsidian HTTP MCP Server starting...
 Configuration:
   Port: ${config.port}
   Obsidian API: ${config.baseUrl}
+  API Key: ${config.apiKey ? 'configured' : 'disabled (bearer tokens will be forwarded from requests)'}
   MCP Auth: ${config.mcpKey ? 'enabled' : 'disabled'}
 
 MCP Endpoint: http://localhost:${config.port}/mcp
